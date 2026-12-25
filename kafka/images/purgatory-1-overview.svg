@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 746" width="880" height="746" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Helvetica Neue, Arial, sans-serif" role="img" aria-labelledby="t d"><title id="t">Purgatory 整体架构与流程</title><desc id="d">Handler 线程发现请求暂时无法完成时，把操作对象交给 Purgatory 并立即返回：先检查一次，再挂入各个 key 的 watcher 队列并再检查，仍未完成就加入时间轮。之后有两条完成路径：事件路径由触发状态变化的线程按 key 取出队列逐个检查；超时路径由 Reaper 线程推进时钟，到期的操作被执行。两条路径都经过 forceComplete，保证 onComplete 只执行一次，最终由 responseCallback 发出响应。</desc><defs><marker id="e-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="s-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="e-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="s-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="e-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="s-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="e-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="s-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="e-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker><marker id="s-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker></defs><rect width="880" height="746" fill="#FFFFFF"/>
+<text x="40" y="46" font-size="26" font-weight="bold" fill="#1F2430">Purgatory 整体架构与流程</text>
+<rect x="30" y="124" width="190" height="118" rx="10" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="2"/>
+<text x="44" y="149" font-size="16" font-weight="bold" fill="#1F4FB0">Handler 线程</text>
+<text x="44" y="172" font-size="14" fill="#3A4150">① 请求暂时无法完成</text>
+<text x="44" y="192" font-size="14" fill="#3A4150">② 挂起请求，线程立即释放</text>
+<rect x="42" y="208" width="166" height="24" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="50" y="224" font-size="11.5" fill="#5A4A00">传入：操作对象 + key 列表</text>
+<rect x="30" y="300" width="190" height="170" rx="10" fill="#FFFFFF" stroke="#E07B00" stroke-width="2"/>
+<text x="44" y="325" font-size="16" font-weight="bold" fill="#B85F00">ReplicaManager</text>
+<text x="44" y="348" font-size="14" fill="#3A4150">leader 追加、follower 拉取</text>
+<text x="44" y="368" font-size="14" fill="#3A4150">远程读完成回调</text>
+<text x="44" y="388" font-size="14" fill="#3A4150">④ HW/LW/LEO 等变化</text>
+<text x="44" y="408" font-size="14" fill="#3A4150">⑤ 按 key 检查等待的请求</text>
+<rect x="250" y="70" width="600" height="420" rx="14" fill="#F3F4F6" stroke="#9AA5B8" stroke-width="2"/>
+<text x="270" y="100" font-size="18" font-weight="bold" fill="#4A5262">DelayedOperationPurgatory</text>
+<rect x="520" y="78" width="318" height="24" rx="12" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="679" y="94.5" font-size="12.5" font-weight="bold" fill="#5A4A00" text-anchor="middle">同一个操作：既在 watcher 队列，也在时间轮</text>
+<rect x="270" y="124" width="230" height="346" rx="14" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="2"/>
+<text x="290" y="154" font-size="18" font-weight="bold" fill="#1E7A44">watcherLists</text>
+<rect x="282" y="162" width="206" height="52" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="290" y="177" font-size="11.5" fill="#5A4A00">ArrayList × 512（按 key 分片）</text>
+<text x="298" y="192" font-size="11.5" fill="#5A4A00">└ ConcurrentHashMap&lt;key, 队列&gt;</text>
+<text x="298" y="207" font-size="11.5" fill="#5A4A00">└ 队列里放操作对象</text>
+<rect x="282" y="226" width="206" height="100" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="294" y="252" font-size="14" fill="#1E7A44" font-weight="bold">tp-A</text>
+<rect x="346" y="237" width="38" height="20" rx="10" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="1.5"/>
+<text x="365.0" y="251.5" font-size="12.5" font-weight="bold" fill="#1F4FB0" text-anchor="middle">P1</text>
+<rect x="390" y="237" width="38" height="20" rx="10" fill="#FFF3E3" stroke="#E07B00" stroke-width="1.5"/>
+<text x="409.0" y="251.5" font-size="12.5" font-weight="bold" fill="#B85F00" text-anchor="middle">F3</text>
+<rect x="434" y="237" width="38" height="20" rx="10" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="1.5"/>
+<text x="453.0" y="251.5" font-size="12.5" font-weight="bold" fill="#1F4FB0" text-anchor="middle">P7</text>
+<text x="294" y="292" font-size="14" fill="#1E7A44" font-weight="bold">tp-B</text>
+<rect x="346" y="277" width="38" height="20" rx="10" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="1.5"/>
+<text x="365.0" y="291.5" font-size="12.5" font-weight="bold" fill="#1F4FB0" text-anchor="middle">P1</text>
+<rect x="390" y="277" width="38" height="20" rx="10" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="1.5"/>
+<text x="409.0" y="291.5" font-size="12.5" font-weight="bold" fill="#1F4FB0" text-anchor="middle">P2</text>
+<text x="294" y="316" font-size="11.5" fill="#3A4150">P = Produce   F = Fetch</text>
+<text x="282" y="352" font-size="13" fill="#3A4150">② 检查 → 挂入所有 key → 再检查</text>
+<text x="282" y="372" font-size="13" fill="#3A4150">一个操作可挂多个 key（如 P1）</text>
+<text x="282" y="406" font-size="13" fill="#1E7A44" font-weight="bold">⑤ 按 key 取出队列，</text>
+<text x="282" y="426" font-size="13" fill="#1E7A44" font-weight="bold">   逐个重新检查条件</text>
+<rect x="560" y="124" width="270" height="210" rx="14" fill="#F1ECFB" stroke="#7A4FC4" stroke-width="2"/>
+<text x="580" y="154" font-size="18" font-weight="bold" fill="#5B3AA0">SystemTimer</text>
+<text x="576" y="176" font-size="12.5" fill="#3A4150">第 1 层  1ms × 20 格</text>
+<rect x="576" y="186" width="238" height="18" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="1.8"/>
+<rect x="635.5" y="186" width="11.9" height="18" fill="#CDBCF0" stroke="#7A4FC4" stroke-width="1"/>
+<line x1="587.9" y1="186" x2="587.9" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="599.8" y1="186" x2="599.8" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="611.7" y1="186" x2="611.7" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="623.6" y1="186" x2="623.6" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="635.5" y1="186" x2="635.5" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="647.4" y1="186" x2="647.4" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="659.3" y1="186" x2="659.3" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="671.2" y1="186" x2="671.2" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="683.1" y1="186" x2="683.1" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="695.0" y1="186" x2="695.0" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="706.9" y1="186" x2="706.9" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="718.8" y1="186" x2="718.8" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="730.7" y1="186" x2="730.7" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="742.6" y1="186" x2="742.6" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="754.5" y1="186" x2="754.5" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="766.4" y1="186" x2="766.4" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="778.3" y1="186" x2="778.3" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="790.2" y1="186" x2="790.2" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="802.1" y1="186" x2="802.1" y2="204" stroke="#B9A5E6" stroke-width="1"/>
+<text x="576" y="220" font-size="12.5" fill="#3A4150">第 2 层  20ms × 20 格</text>
+<rect x="576" y="230" width="238" height="18" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="1.8"/>
+<rect x="718.8" y="230" width="11.9" height="18" fill="#CDBCF0" stroke="#7A4FC4" stroke-width="1"/>
+<line x1="587.9" y1="230" x2="587.9" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="599.8" y1="230" x2="599.8" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="611.7" y1="230" x2="611.7" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="623.6" y1="230" x2="623.6" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="635.5" y1="230" x2="635.5" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="647.4" y1="230" x2="647.4" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="659.3" y1="230" x2="659.3" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="671.2" y1="230" x2="671.2" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="683.1" y1="230" x2="683.1" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="695.0" y1="230" x2="695.0" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="706.9" y1="230" x2="706.9" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="718.8" y1="230" x2="718.8" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="730.7" y1="230" x2="730.7" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="742.6" y1="230" x2="742.6" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="754.5" y1="230" x2="754.5" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="766.4" y1="230" x2="766.4" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="778.3" y1="230" x2="778.3" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="790.2" y1="230" x2="790.2" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="802.1" y1="230" x2="802.1" y2="248" stroke="#B9A5E6" stroke-width="1"/>
+<text x="576" y="264" font-size="12.5" fill="#3A4150">第 3 层  400ms × 20 格 …</text>
+<rect x="576" y="274" width="238" height="18" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="1.8"/>
+<rect x="611.7" y="274" width="11.9" height="18" fill="#CDBCF0" stroke="#7A4FC4" stroke-width="1"/>
+<line x1="587.9" y1="274" x2="587.9" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="599.8" y1="274" x2="599.8" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="611.7" y1="274" x2="611.7" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="623.6" y1="274" x2="623.6" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="635.5" y1="274" x2="635.5" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="647.4" y1="274" x2="647.4" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="659.3" y1="274" x2="659.3" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="671.2" y1="274" x2="671.2" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="683.1" y1="274" x2="683.1" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="695.0" y1="274" x2="695.0" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="706.9" y1="274" x2="706.9" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="718.8" y1="274" x2="718.8" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="730.7" y1="274" x2="730.7" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="742.6" y1="274" x2="742.6" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="754.5" y1="274" x2="754.5" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="766.4" y1="274" x2="766.4" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="778.3" y1="274" x2="778.3" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="790.2" y1="274" x2="790.2" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="802.1" y1="274" x2="802.1" y2="292" stroke="#B9A5E6" stroke-width="1"/>
+<rect x="574" y="302" width="242" height="20" rx="5" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="582" y="316.5" font-size="11.5" fill="#5A4A00">桶 = 链表；DelayQueue 按桶到期出队</text>
+<rect x="560" y="350" width="270" height="120" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="574" y="375" font-size="16" font-weight="bold" fill="#5B3AA0">Reaper 线程</text>
+<text x="574" y="398" font-size="14" fill="#3A4150">⑥ 最早的桶到期，推进时钟</text>
+<text x="574" y="418" font-size="14" fill="#3A4150">⑦ flush 桶：已到期的交执行线程，</text>
+<text x="574" y="438" font-size="14" fill="#3A4150">    未到期的下沉到更细一层</text>
+<text x="574" y="458" font-size="14" fill="#3A4150">顺带清理 watcher 里已完成的操作</text>
+<rect x="270" y="520" width="560" height="128" rx="10" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="2"/>
+<text x="284" y="545" font-size="16" font-weight="bold" fill="#4A5262">forceComplete：只成功一次</text>
+<text x="284" y="568" font-size="14" fill="#3A4150">多个线程竞争，只有第一个成功</text>
+<text x="284" y="588" font-size="14" fill="#3A4150">成功者先取消时间轮中的任务，再调用 onComplete</text>
+<rect x="282" y="614" width="536" height="24" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="290" y="630" font-size="11.5" fill="#5A4A00">volatile completed + ReentrantLock（每个操作一把）</text>
+<rect x="270" y="674" width="560" height="62" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="284" y="699" font-size="16" font-weight="bold" fill="#1E7A44">onComplete</text>
+<text x="284" y="722" font-size="14" fill="#3A4150">调用 responseCallback 发出响应</text>
+<polyline points="222,183 268,183" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="245" y="172" font-size="14" font-weight="bold" fill="#2F6FDE" text-anchor="middle">①②</text>
+<polyline points="222,445 268,445" fill="none" stroke="#E07B00" stroke-width="2.5" marker-end="url(#e-orange)"/>
+<text x="245" y="434" font-size="15" font-weight="bold" fill="#E07B00" text-anchor="middle">⑤</text>
+<polyline points="502,183 558,183" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="530" y="172" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="middle">③</text>
+<polyline points="385,472 385,518" fill="none" stroke="#E07B00" stroke-width="2.5" marker-end="url(#e-orange)"/>
+<text x="397" y="502" font-size="13" font-weight="bold" fill="#E07B00" text-anchor="start">事件路径：条件满足</text>
+<polyline points="695,472 695,518" fill="none" stroke="#7A4FC4" stroke-width="2.5" marker-end="url(#e-purple)"/>
+<text x="707" y="502" font-size="13" font-weight="bold" fill="#7A4FC4" text-anchor="start">超时路径</text>
+<polyline points="550,650 550,672" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+</svg>

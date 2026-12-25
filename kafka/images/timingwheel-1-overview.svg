@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 1030" width="880" height="1030" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Helvetica Neue, Arial, sans-serif" role="img" aria-labelledby="t d"><title id="t">多级时间轮的整体架构与流程</title><desc id="d">调用方线程 add 提交任务，到期时刻等于当前时间加延迟；时间轮从第 1 层开始找能装下它的最细一层：已到期的直接交给执行线程，本层一圈放不下就上交上一层，放得下就挂进对应的桶。桶第一次有任务时放入所有层共用的 DelayQueue。Reaper 线程等待最早的桶到期，推进各层时钟到窗口起点并 flush 这个桶，任务逐个重投：已到期的交给执行线程，未到期的下沉到更细一层。调用方线程 cancel 直接把任务从所在的桶摘除。读写锁让 add 持读锁、推进时钟持写锁。</desc><defs><marker id="e-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="s-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="e-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="s-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="e-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="s-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="e-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="s-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="e-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker><marker id="s-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker></defs><rect width="880" height="1030" fill="#FFFFFF"/>
+<text x="40" y="46" font-size="26" font-weight="bold" fill="#1F2430">多级时间轮的整体架构与流程</text>
+<rect x="40" y="74" width="390" height="108" rx="10" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="2"/>
+<text x="54" y="99" font-size="16" font-weight="bold" fill="#1F4FB0">调用方线程</text>
+<text x="54" y="122" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1F4FB0">add</tspan>：到期时刻 = 当前时间 + 延迟，立即返回</text>
+<rect x="52" y="132" width="366" height="40" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="60" y="148" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">TimerTaskEntry.expirationMs</tspan></text>
+<text x="60" y="164" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">绝对到期时刻，重投时不变</tspan></text>
+<rect x="450" y="74" width="390" height="108" rx="10" fill="#FFFFFF" stroke="#E07B00" stroke-width="2"/>
+<text x="464" y="99" font-size="16" font-weight="bold" fill="#B85F00">调用方线程</text>
+<text x="464" y="122" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#B85F00">cancel</tspan>：任务提前完成时调用</text>
+<rect x="462" y="132" width="366" height="40" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="470" y="148" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">TimerTask → TimerTaskEntry</tspan></text>
+<text x="470" y="164" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">→ TimerTaskList（所在的桶）</tspan></text>
+<rect x="40" y="222" width="800" height="638" rx="14" fill="#F3F4F6" stroke="#9AA5B8" stroke-width="2"/>
+<text x="60" y="252" font-size="18" font-weight="bold" fill="#4A5262">SystemTimer</text>
+<rect x="400" y="230" width="190" height="24" rx="12" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="495.0" y="246.5" font-size="12.5" font-weight="bold" fill="#5A4A00" text-anchor="middle">读写锁：add 读 / 推进写</text>
+<rect x="60" y="262" width="760" height="430" rx="14" fill="#F1ECFB" stroke="#7A4FC4" stroke-width="2"/>
+<text x="80" y="292" font-size="18" font-weight="bold" fill="#5B3AA0">TimingWheel：分层时间轮（每一格是一个桶，覆盖一个时间窗口）</text>
+<text x="80" y="326" font-size="14" fill="#3A4150">第 1 层  1ms × 20 格</text>
+<rect x="80" y="334" width="720" height="26" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<rect x="296.0" y="334" width="36.0" height="26" fill="#CDBCF0" stroke="#7A4FC4" stroke-width="1"/>
+<line x1="116.0" y1="334" x2="116.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="152.0" y1="334" x2="152.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="188.0" y1="334" x2="188.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="224.0" y1="334" x2="224.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="260.0" y1="334" x2="260.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="296.0" y1="334" x2="296.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="332.0" y1="334" x2="332.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="368.0" y1="334" x2="368.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="404.0" y1="334" x2="404.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="440.0" y1="334" x2="440.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="476.0" y1="334" x2="476.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="512.0" y1="334" x2="512.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="548.0" y1="334" x2="548.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="584.0" y1="334" x2="584.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="620.0" y1="334" x2="620.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="656.0" y1="334" x2="656.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="692.0" y1="334" x2="692.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="728.0" y1="334" x2="728.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="764.0" y1="334" x2="764.0" y2="360" stroke="#B9A5E6" stroke-width="1"/>
+<text x="80" y="454" font-size="14" fill="#3A4150">第 2 层  20ms × 20 格（一格 = 第 1 层整圈）</text>
+<rect x="80" y="462" width="720" height="26" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<rect x="548.0" y="462" width="36.0" height="26" fill="#CDBCF0" stroke="#7A4FC4" stroke-width="1"/>
+<line x1="116.0" y1="462" x2="116.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="152.0" y1="462" x2="152.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="188.0" y1="462" x2="188.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="224.0" y1="462" x2="224.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="260.0" y1="462" x2="260.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="296.0" y1="462" x2="296.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="332.0" y1="462" x2="332.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="368.0" y1="462" x2="368.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="404.0" y1="462" x2="404.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="440.0" y1="462" x2="440.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="476.0" y1="462" x2="476.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="512.0" y1="462" x2="512.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="548.0" y1="462" x2="548.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="584.0" y1="462" x2="584.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="620.0" y1="462" x2="620.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="656.0" y1="462" x2="656.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="692.0" y1="462" x2="692.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="728.0" y1="462" x2="728.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="764.0" y1="462" x2="764.0" y2="488" stroke="#B9A5E6" stroke-width="1"/>
+<text x="80" y="582" font-size="14" fill="#3A4150">第 3 层  400ms × 20 格（一格 = 第 2 层整圈）…</text>
+<rect x="80" y="590" width="720" height="26" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<rect x="224.0" y="590" width="36.0" height="26" fill="#CDBCF0" stroke="#7A4FC4" stroke-width="1"/>
+<line x1="116.0" y1="590" x2="116.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="152.0" y1="590" x2="152.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="188.0" y1="590" x2="188.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="224.0" y1="590" x2="224.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="260.0" y1="590" x2="260.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="296.0" y1="590" x2="296.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="332.0" y1="590" x2="332.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="368.0" y1="590" x2="368.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="404.0" y1="590" x2="404.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="440.0" y1="590" x2="440.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="476.0" y1="590" x2="476.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="512.0" y1="590" x2="512.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="548.0" y1="590" x2="548.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="584.0" y1="590" x2="584.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="620.0" y1="590" x2="620.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="656.0" y1="590" x2="656.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="692.0" y1="590" x2="692.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="728.0" y1="590" x2="728.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<line x1="764.0" y1="590" x2="764.0" y2="616" stroke="#B9A5E6" stroke-width="1"/>
+<polyline points="130,364 130,442" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<polyline points="170,442 170,364" fill="none" stroke="#7A4FC4" stroke-width="2.5" marker-end="url(#e-purple)"/>
+<text x="194" y="398" font-size="14" font-weight="bold" fill="#2F6FDE" text-anchor="start">② 本层一圈放不下，上交上一层</text>
+<text x="194" y="418" font-size="14" font-weight="bold" fill="#7A4FC4" text-anchor="start">⑦ 未到期的任务，下沉到更细一层</text>
+<polyline points="130,492 130,570" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<polyline points="170,570 170,492" fill="none" stroke="#7A4FC4" stroke-width="2.5" marker-end="url(#e-purple)"/>
+<text x="194" y="526" font-size="14" font-weight="bold" fill="#2F6FDE" text-anchor="start">② 本层一圈放不下，上交上一层</text>
+<text x="194" y="546" font-size="14" font-weight="bold" fill="#7A4FC4" text-anchor="start">⑦ 未到期的任务，下沉到更细一层</text>
+<rect x="76" y="632" width="360" height="32" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="86" y="653" font-size="12.5" fill="#5A4A00"><tspan font-weight="bold">桶</tspan>   TimerTaskList，双向循环链表</text>
+<rect x="448" y="632" width="356" height="32" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="458" y="653" font-size="12.5" fill="#5A4A00"><tspan font-weight="bold">overflowWheel</tspan>   上一层 TimingWheel，按需创建</text>
+<rect x="60" y="750" width="360" height="110" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="74" y="775" font-size="16" font-weight="bold" fill="#1E7A44">DelayQueue</text>
+<text x="74" y="798" font-size="14" fill="#3A4150">所有层共用，放的是桶，不是任务</text>
+<text x="74" y="818" font-size="14" fill="#3A4150">按桶的窗口起点排序，最早的先取出</text>
+<rect x="72" y="826" width="336" height="24" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="80" y="842" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">DelayQueue&lt;TimerTaskList&gt;</tspan></text>
+<rect x="460" y="750" width="360" height="110" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="474" y="775" font-size="16" font-weight="bold" fill="#1E7A44">Reaper 线程</text>
+<text x="474" y="798" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">等待</tspan>：最早的桶到期</text>
+<text x="474" y="818" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">推进</tspan>：各层时钟到该桶的窗口起点</text>
+<text x="474" y="838" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">flush</tspan>：桶内任务逐个重新投放</text>
+<rect x="460" y="898" width="360" height="80" rx="10" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="2"/>
+<text x="474" y="923" font-size="16" font-weight="bold" fill="#4A5262">执行线程</text>
+<text x="474" y="946" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">执行</tspan>：已到期的任务，包括 add 时已到期的</text>
+<text x="474" y="966" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">跳过</tspan>：已取消的任务</text>
+<polyline points="235,182 235,260" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="247" y="208" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="start">① 放进能装下它的最细一层</text>
+<polyline points="645,182 645,260" fill="none" stroke="#E07B00" stroke-width="2.5" marker-end="url(#e-orange)"/>
+<text x="657" y="208" font-size="15" font-weight="bold" fill="#E07B00" text-anchor="start">⑧ 直接从所在的桶摘除</text>
+<polyline points="240,692 240,748" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="252" y="726" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="start">③ 桶第一次有任务时入队</text>
+<polyline points="422,805 458,805" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="440" y="795" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="middle">④</text>
+<polyline points="640,750 640,694" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="652" y="726" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="start">⑤⑥ 推进时钟，flush 桶</text>
+<polyline points="640,860 640,896" fill="none" stroke="#5B6270" stroke-width="2.5" marker-end="url(#e-gray)"/>
+<text x="652" y="884" font-size="15" font-weight="bold" fill="#5B6270" text-anchor="start">⑦ 已到期的任务</text>
+</svg>

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 828" width="880" height="828" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Helvetica Neue, Arial, sans-serif" role="img" aria-labelledby="t d"><title id="t">Produce 流程</title><desc id="d">Producer 的请求经 KafkaApis、ReplicaManager、Partition、UnifiedLog、LogSegment 写入本地日志；acks=-1 时 ReplicaManager 创建 DelayedProduce 挂入 Purgatory，Follower 拉取使 HW 越过写入位置后唤醒并响应；其他情况直接响应。</desc><defs><marker id="e-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="s-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="e-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="s-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="e-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="s-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="e-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="s-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="e-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker><marker id="s-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker></defs><rect width="880" height="828" fill="#FFFFFF"/>
+<text x="40" y="46" font-size="26" font-weight="bold" fill="#1F2430">Produce 流程</text>
+<g transform="translate(0,-26)">
+<rect x="40" y="100" width="380" height="126" rx="14" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="2"/>
+<text x="60" y="130" font-size="18" font-weight="bold" fill="#1F4FB0">请求入口</text>
+<rect x="60" y="140" width="340" height="82" rx="10" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="2"/>
+<text x="74" y="165" font-size="16" font-weight="bold" fill="#1F4FB0">KafkaApis</text>
+<text x="74" y="188" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1F4FB0">鉴权</tspan>：校验请求，过滤不存在的 topic</text>
+<text x="74" y="208" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1F4FB0">分发</tspan>：把请求交给 ReplicaManager</text>
+<rect x="520" y="140" width="300" height="82" rx="10" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="2"/>
+<text x="534" y="165" font-size="16" font-weight="bold" fill="#4A5262">Producer</text>
+<text x="534" y="188" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">acks=-1</tspan>：等 ISR 副本确认</text>
+<text x="534" y="208" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">acks=0 / 1</tspan>：不等或只等 leader</text>
+<polyline points="518,162 402,162" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="460" y="152" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="middle">① 请求</text>
+<polyline points="402,202 518,202" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="460" y="194" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="middle">⑪ 响应</text>
+<rect x="40" y="262" width="380" height="288" rx="14" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="2"/>
+<text x="60" y="292" font-size="18" font-weight="bold" fill="#1E7A44">副本层</text>
+<rect x="60" y="302" width="340" height="88" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="74" y="327" font-size="16" font-weight="bold" fill="#1E7A44">ReplicaManager</text>
+<rect x="308" y="310" width="78" height="22" rx="11" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="1.5"/>
+<text x="347.0" y="325.5" font-size="12.5" font-weight="bold" fill="#1E7A44" text-anchor="middle">全部分区</text>
+<text x="74" y="350" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">分发</tspan>：把请求中的内容按分区交给 Partition</text>
+<text x="74" y="370" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">唤醒</tspan>：追加后唤醒等待中的 DelayedFetch</text>
+<rect x="60" y="446" width="340" height="88" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="74" y="471" font-size="16" font-weight="bold" fill="#1E7A44">Partition</text>
+<rect x="308" y="454" width="78" height="22" rx="11" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="1.5"/>
+<text x="347.0" y="469.5" font-size="12.5" font-weight="bold" fill="#1E7A44" text-anchor="middle">单个分区</text>
+<text x="74" y="494" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">写入校验</tspan>：acks=-1 且 ISR&lt;min.isr 则拒绝</text>
+<text x="74" y="514" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">推进 HW</tspan>：取 ISR 内最小 LEO</text>
+<rect x="500" y="262" width="340" height="288" rx="14" fill="#FFF3E3" stroke="#E07B00" stroke-width="2"/>
+<text x="520" y="292" font-size="18" font-weight="bold" fill="#B85F00">等待</text>
+<rect x="520" y="302" width="300" height="112" rx="10" fill="#FFFFFF" stroke="#E07B00" stroke-width="2"/>
+<text x="534" y="327" font-size="16" font-weight="bold" fill="#B85F00">Purgatory</text>
+<text x="534" y="350" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#B85F00">acks=-1</tspan>：请求挂在这里</text>
+<text x="534" y="370" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#B85F00">完成</tspan>：HW 越过写入末尾</text>
+<rect x="532" y="380" width="276" height="24" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="540" y="396" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">DelayedProduce</tspan>：等待位置 = 本次写入末尾</text>
+<rect x="520" y="446" width="300" height="88" rx="10" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="2"/>
+<text x="534" y="471" font-size="16" font-weight="bold" fill="#4A5262">Follower</text>
+<text x="534" y="494" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">拉取</tspan>：发 Fetch 取数据</text>
+<text x="534" y="514" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">效果</tspan>：leader 记下其 LEO，推进 HW</text>
+<rect x="40" y="586" width="800" height="244" rx="14" fill="#F1ECFB" stroke="#7A4FC4" stroke-width="2"/>
+<text x="60" y="616" font-size="18" font-weight="bold" fill="#5B3AA0">日志存储层</text>
+<rect x="60" y="626" width="340" height="112" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="74" y="651" font-size="16" font-weight="bold" fill="#5B3AA0">UnifiedLog</text>
+<text x="74" y="674" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">分配 offset</tspan>：持锁串行，保证分区内有序</text>
+<text x="74" y="694" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">幂等与事务</tspan>：检查序号，重复批次不再写入</text>
+<text x="74" y="714" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">追加</tspan>：选定 segment（必要时新建）后写入</text>
+<rect x="520" y="626" width="300" height="112" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="534" y="651" font-size="16" font-weight="bold" fill="#5B3AA0">LogSegment</text>
+<text x="534" y="674" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">写入</tspan>：追加到 .log</text>
+<text x="534" y="694" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">索引</tspan>：按间隔写稀疏索引</text>
+<rect x="532" y="704" width="276" height="24" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="540" y="720" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">log</tspan>: FileRecords · offsetIndex · timeIndex</text>
+<rect x="60" y="778" width="760" height="40" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="74" y="804" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0" font-size="16">磁盘文件</tspan>　写入先到 page cache，返回成功只表示进了 page cache</text>
+<polyline points="230,222 230,300" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="218" y="250" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="end">② 交给 ReplicaManager</text>
+<polyline points="230,390 230,444" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="242" y="422" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="start">③ 逐分区追加</text>
+<polyline points="230,534 230,624" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="242" y="566" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="start">④ 写入 leader 日志</text>
+<polyline points="402,682 518,682" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="460" y="672" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="middle">⑤ 持锁追加</text>
+<polyline points="670,738 670,776" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="682" y="764" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="start">⑥ 写 page cache</text>
+<polyline points="402,328 518,328" fill="none" stroke="#E07B00" stroke-width="2.5" marker-end="url(#e-orange)"/>
+<text x="460" y="316" font-size="15" font-weight="bold" fill="#E07B00" text-anchor="middle">⑦ 挂入</text>
+<polyline points="518,502 402,502" fill="none" stroke="#E07B00" stroke-width="2.5" marker-end="url(#e-orange)"/>
+<text x="460" y="492" font-size="15" font-weight="bold" fill="#E07B00" text-anchor="middle">⑧ 拉取</text>
+<polyline points="402,468 440,468 440,386 518,386" fill="none" stroke="#E07B00" stroke-width="2.5" marker-end="url(#e-orange)"/>
+<text x="446" y="434" font-size="14" font-weight="bold" fill="#E07B00" text-anchor="start">⑨</text>
+<text x="446" y="450" font-size="13" font-weight="bold" fill="#E07B00" text-anchor="start">唤醒</text>
+<polyline points="670,302 670,244 330,244 330,224" fill="none" stroke="#E07B00" stroke-width="2.5" marker-end="url(#e-orange)"/>
+<text x="560" y="238" font-size="15" font-weight="bold" fill="#E07B00" text-anchor="start">⑩ 完成后回调</text>
+</g>
+</svg>

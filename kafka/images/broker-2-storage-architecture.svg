@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 1184" width="880" height="1184" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Helvetica Neue, Arial, sans-serif" role="img" aria-labelledby="t d"><title id="t">Broker：从 KafkaApis 到磁盘的整体架构</title><desc id="d">右上角解释 log start offset ≤ LSO ≤ HW ≤ LEO 四个水位线的含义。KafkaApis 调用 ReplicaManager，再依次经过 Partition、UnifiedLog、LocalLog、LogSegment 到磁盘文件。ReplicaManager 是 broker 级的，管理全部分区，负责读写入口、副本角色变迁和周期触发（触发收缩 ISR、保存 HW checkpoint），用 allPartitions 记录各分区在本机的托管状态，并持有 Purgatory（Produce 等 HW，Fetch 等字节数）和 ReplicaFetcherManager；Partition 是单个分区级的，维护角色、ISR、HW，用 remoteReplicasMap 记录各 follower 的进度快照；UnifiedLog 负责持锁分配 offset、保存 HW 和 log start offset、确定读取上界、segment 运维，由 LogManager（broker 级，管理所有分区的 UnifiedLog，并运行清理过期 segment、刷盘、写 recovery point 和 log start offset checkpoint 等后台任务）管理，并持有 ProducerStateManager 和 LeaderEpochFileCache。</desc><defs><marker id="e-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="s-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="e-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="s-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="e-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="s-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="e-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="s-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="e-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker><marker id="s-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker></defs><rect width="880" height="1184" fill="#FFFFFF"/>
+<text x="40" y="46" font-size="26" font-weight="bold" fill="#1F2430">Broker：从 KafkaApis 到磁盘</text>
+<g transform="translate(0,-26)">
+<rect x="40" y="100" width="380" height="116" rx="14" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="2"/>
+<text x="60" y="130" font-size="18" font-weight="bold" fill="#1F4FB0">请求入口</text>
+<rect x="60" y="140" width="340" height="62" rx="10" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="2"/>
+<text x="74" y="165" font-size="16" font-weight="bold" fill="#1F4FB0">KafkaApis</text>
+<text x="74" y="188" font-size="14" fill="#3A4150">鉴权 · 按请求类型分发</text>
+<rect x="460" y="100" width="380" height="116" rx="14" fill="#F3F4F6" stroke="#9AA5B8" stroke-width="2"/>
+<text x="480" y="130" font-size="18" font-weight="bold" fill="#4A5262">水位线含义</text>
+<text x="480" y="150" font-size="13" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">log start offset</tspan>：最早可读位置，之前的已删除</text>
+<text x="480" y="169" font-size="13" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">LSO</tspan>：第一个还没结束（既没提交也没中止）的事务的起点</text>
+<text x="480" y="188" font-size="13" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">HW</tspan>：ISR 里的副本都已复制到这里</text>
+<text x="480" y="207" font-size="13" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">LEO</tspan>：下一条要写入的位置</text>
+<rect x="40" y="252" width="380" height="388" rx="14" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="2"/>
+<text x="60" y="282" font-size="18" font-weight="bold" fill="#1E7A44">副本层</text>
+<rect x="60" y="292" width="340" height="160" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="74" y="317" font-size="16" font-weight="bold" fill="#1E7A44">ReplicaManager</text>
+<rect x="308" y="300" width="78" height="22" rx="11" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="1.5"/>
+<text x="347.0" y="315.5" font-size="12.5" font-weight="bold" fill="#1E7A44" text-anchor="middle">全部分区</text>
+<text x="74" y="340" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">读写入口</tspan>：按分区分发，决定响应或挂起</text>
+<text x="74" y="360" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">角色变迁</tspan>：分区成为 leader / follower</text>
+<text x="74" y="380" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">周期触发</tspan>：触发收缩 ISR · 保存 HW checkpoint</text>
+<rect x="72" y="386" width="316" height="56" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="80" y="402" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">allPartitions</tspan> : ConcurrentHashMap</text>
+<text x="80" y="418" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">K</tspan>   TopicPartition：分区</text>
+<text x="80" y="434" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">V</tspan>   HostedPartition：本机托管状态</text>
+<rect x="60" y="486" width="340" height="140" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="74" y="511" font-size="16" font-weight="bold" fill="#1E7A44">Partition</text>
+<rect x="308" y="494" width="78" height="22" rx="11" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="1.5"/>
+<text x="347.0" y="509.5" font-size="12.5" font-weight="bold" fill="#1E7A44" text-anchor="middle">单个分区</text>
+<text x="74" y="534" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">角色</tspan>：作为 leader 或 follower 的状态</text>
+<text x="74" y="554" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">ISR 与 HW</tspan>：增减 ISR，取最小 LEO 推进 HW</text>
+<rect x="72" y="560" width="316" height="56" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="80" y="576" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">remoteReplicasMap</tspan> : ConcurrentHashMap</text>
+<text x="80" y="592" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">K</tspan>   Integer：副本所在 broker id</text>
+<text x="80" y="608" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">V</tspan>   Replica：副本进度快照</text>
+<rect x="460" y="252" width="380" height="388" rx="14" fill="#FFF3E3" stroke="#E07B00" stroke-width="2"/>
+<text x="480" y="282" font-size="18" font-weight="bold" fill="#B85F00">等待与复制</text>
+<rect x="480" y="292" width="340" height="84" rx="10" fill="#FFFFFF" stroke="#E07B00" stroke-width="2"/>
+<text x="494" y="317" font-size="16" font-weight="bold" fill="#B85F00">Purgatory</text>
+<text x="494" y="340" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#B85F00">Produce</tspan>：等 HW 越过写入位置</text>
+<text x="494" y="360" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#B85F00">Fetch</tspan>：等数据达到 minBytes</text>
+<rect x="480" y="486" width="340" height="140" rx="10" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="2"/>
+<text x="494" y="511" font-size="16" font-weight="bold" fill="#4A5262">ReplicaFetcherManager</text>
+<text x="494" y="534" font-size="14" fill="#3A4150">follower 角色时向 leader 拉取</text>
+<text x="494" y="554" font-size="14" fill="#3A4150">• 以本地 LEO 为 fetch offset 构造请求</text>
+<text x="494" y="574" font-size="14" fill="#3A4150">• 响应带回 leader 的 HW，推进本地 HW</text>
+<rect x="492" y="592" width="316" height="24" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="500" y="608" font-size="11.5" fill="#5A4A00">ReplicaFetcherThread</text>
+<rect x="40" y="676" width="800" height="510" rx="14" fill="#F1ECFB" stroke="#7A4FC4" stroke-width="2"/>
+<text x="60" y="706" font-size="18" font-weight="bold" fill="#5B3AA0">日志存储层</text>
+<rect x="60" y="720" width="340" height="122" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="74" y="745" font-size="16" font-weight="bold" fill="#5B3AA0">UnifiedLog</text>
+<text x="74" y="768" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">分配 offset</tspan>：持锁，按 batch 连续分配</text>
+<text x="74" y="788" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">水位线</tspan>：保存 HW · log start offset</text>
+<text x="74" y="808" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">读取上界</tspan>：按请求方取 LEO / HW / LSO</text>
+<text x="74" y="828" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">segment 运维</tspan>：滚动 · 过期删除 · 截断</text>
+<rect x="480" y="720" width="340" height="80" rx="10" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="2"/>
+<text x="494" y="745" font-size="15" font-weight="bold" fill="#4A5262">UnifiedLog 的附属组件</text>
+<text x="494" y="768" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">ProducerStateManager</tspan>：producer 序号与事务</text>
+<text x="494" y="788" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">LeaderEpochFileCache</tspan>：epoch → 起始 offset</text>
+<rect x="480" y="810" width="340" height="122" rx="10" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="2"/>
+<text x="494" y="835" font-size="15" font-weight="bold" fill="#4A5262">LogManager</text>
+<rect x="728" y="818" width="78" height="22" rx="11" fill="#F3F4F6" stroke="#9AA5B8" stroke-width="1.5"/>
+<text x="767.0" y="833.5" font-size="12.5" font-weight="bold" fill="#4A5262" text-anchor="middle">全部分区</text>
+<text x="494" y="858" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">管理</tspan>：所有分区的 UnifiedLog</text>
+<text x="494" y="878" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">清理</tspan>：删除过期 segment</text>
+<text x="494" y="898" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">刷盘</tspan>：把 page cache 写到磁盘</text>
+<text x="494" y="918" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">checkpoint</tspan>：recovery point · log start offset</text>
+<rect x="60" y="966" width="340" height="132" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="74" y="991" font-size="16" font-weight="bold" fill="#5B3AA0">LocalLog</text>
+<text x="74" y="1014" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">追加</tspan>：只写最后一个 segment，写满则滚动</text>
+<text x="74" y="1034" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">读取</tspan>：按 offset 找 segment，读完续读下一个</text>
+<text x="74" y="1054" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">执行</tspan>：新建 · 删除 · 截断 segment，维护 LEO</text>
+<rect x="72" y="1064" width="316" height="24" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="80" y="1080" font-size="11.5" fill="#5A4A00">segments: ConcurrentSkipListMap&lt;Long, LogSegment&gt;</text>
+<rect x="480" y="966" width="340" height="132" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="494" y="991" font-size="16" font-weight="bold" fill="#5B3AA0">LogSegment</text>
+<text x="494" y="1014" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">写入</tspan>：追加 .log，按间隔记稀疏索引</text>
+<text x="494" y="1034" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">读取</tspan>：查索引定位，再顺序扫 .log</text>
+<text x="494" y="1054" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">恢复</tspan>：异常关闭后重建索引并截断损坏尾部</text>
+<rect x="492" y="1064" width="316" height="24" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="500" y="1080" font-size="11.5" fill="#5A4A00">log: FileRecords · offsetIndex · timeIndex</text>
+<rect x="60" y="1128" width="760" height="44" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="74" y="1155" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0" font-size="16">磁盘文件</tspan>　每个 segment 一组 .log / .index / .timeindex</text>
+<polyline points="230,202 230,290" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="242" y="240" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="start">① 分发请求</text>
+<polyline points="230,452 230,484" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="242" y="474" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="start">② 按分区</text>
+<polyline points="230,626 230,718" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="242" y="664" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="start">③ 交给 leader 日志</text>
+<polyline points="230,842 230,964" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="242" y="910" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="start">④ 追加 / 读取</text>
+<polyline points="402,1032 478,1032" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="440" y="1007" font-size="14" font-weight="bold" fill="#2F6FDE" text-anchor="middle">⑤</text>
+<text x="440" y="1021" font-size="13" font-weight="bold" fill="#2F6FDE" text-anchor="middle">选中</text>
+<polyline points="650,1098 650,1126" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-start="url(#s-blue)" marker-end="url(#e-blue)"/>
+<text x="662" y="1118" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="start">⑥ 读写文件</text>
+<polyline points="402,330 478,330" fill="none" stroke="#E07B00" stroke-width="2.5" marker-start="url(#s-orange)" marker-end="url(#e-orange)"/>
+<text x="440" y="307" font-size="13" font-weight="bold" fill="#E07B00" text-anchor="middle">挂入</text>
+<text x="440" y="321" font-size="13" font-weight="bold" fill="#E07B00" text-anchor="middle">唤醒</text>
+<polyline points="402,440 440,440 440,556 478,556" fill="none" stroke="#5B6270" stroke-width="2.5" marker-end="url(#e-gray)"/>
+<polyline points="402,760 478,760" fill="none" stroke="#5B6270" stroke-width="2" stroke-dasharray="7 5"/>
+<polyline points="402,830 478,830" fill="none" stroke="#5B6270" stroke-width="2" stroke-dasharray="7 5"/>
+</g>
+</svg>

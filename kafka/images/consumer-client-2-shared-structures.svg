@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 640" width="880" height="640" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Helvetica Neue, Arial, sans-serif" role="img" aria-labelledby="t d"><title id="t">Consumer 共享结构</title><desc id="d">应用线程与后台线程之间的全部通道：ApplicationEvent 队列由应用线程写、后台线程读；BackgroundEvent 队列和 commit 回调队列由后台线程写、应用线程读；FetchBuffer 由后台线程写入 CompletedFetch、应用线程 poll 时取走；SubscriptionState 是两个线程都读写的共享状态，整体用 synchronized 保护。</desc><defs><filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F2430" flood-opacity="0.12"/></filter><marker id="e-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="e-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="e-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#D9822B"/></marker><marker id="s-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#D9822B"/></marker></defs><rect width="880" height="640" fill="#FFFFFF"/>
+<text x="40" y="46" font-size="26" font-weight="bold" fill="#1F2430">Consumer 共享结构</text>
+<text x="40" y="68" font-size="12.5" fill="#6A7080">AsyncKafkaConsumer 中应用线程与后台线程共享的结构；队列的实现都是 LinkedBlockingQueue。</text>
+
+<rect x="30" y="80" width="190" height="470" rx="16" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="2"/>
+<text x="48" y="108" font-size="17" font-weight="bold" fill="#1F4FB0">应用线程</text>
+<text x="48" y="126" font-size="12" fill="#6A7080">poll / commit 的调用者</text>
+<rect x="275" y="80" width="330" height="470" rx="16" fill="#F3ECFB" stroke="#7A4FC4" stroke-width="2"/>
+<text x="293" y="108" font-size="17" font-weight="bold" fill="#5B3AA0">共享结构</text>
+<text x="293" y="126" font-size="12" fill="#6A7080">线程安全，两个线程只通过它们通信</text>
+<rect x="660" y="80" width="190" height="470" rx="16" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="2"/>
+<text x="678" y="108" font-size="17" font-weight="bold" fill="#1E7A44">后台线程</text>
+<text x="678" y="126" font-size="12" fill="#6A7080">ConsumerNetworkThread</text>
+<rect x="42" y="134" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="1.5" filter="url(#sh)"/>
+<text x="54" y="158" font-size="13.5" font-weight="bold" fill="#1F4FB0">投递应用事件</text>
+<text x="54" y="177" font-size="12" fill="#3A4150">poll → AsyncPollEvent</text>
+<text x="54" y="196" font-size="12" fill="#3A4150">commit → CommitEvent</text>
+<rect x="672" y="134" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="1.5" filter="url(#sh)"/>
+<text x="684" y="158" font-size="13.5" font-weight="bold" fill="#1E7A44">取走并执行应用事件</text>
+<text x="684" y="177" font-size="12" fill="#3A4150">poll → 发起 Fetch</text>
+<text x="684" y="196" font-size="12" fill="#3A4150">commit → OffsetCommit</text>
+<rect x="290" y="134" width="300" height="72" rx="12" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="1.5" filter="url(#sh)"/>
+<text x="304" y="158" font-size="15" font-weight="bold" fill="#5B3AA0">ApplicationEvent 队列</text>
+<text x="304" y="178" font-family="Menlo, Consolas, monospace" font-size="11" fill="#6A7080">BlockingQueue&lt;ApplicationEvent&gt;</text>
+<text x="304" y="196" font-size="13" fill="#3A4150">应用线程写，后台线程每轮取完</text>
+<rect x="42" y="216" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="1.5" filter="url(#sh)"/>
+<text x="54" y="240" font-size="13.5" font-weight="bold" fill="#1F4FB0">处理后台事件</text>
+<text x="54" y="259" font-size="12" fill="#3A4150">rebalance 回调、错误</text>
+<rect x="672" y="216" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="1.5" filter="url(#sh)"/>
+<text x="684" y="240" font-size="13.5" font-weight="bold" fill="#1E7A44">入队后台事件</text>
+<text x="684" y="259" font-size="12" fill="#3A4150">分区归属变动：rebalance</text>
+<text x="684" y="278" font-size="12" fill="#3A4150">错误：ErrorEvent</text>
+<rect x="290" y="216" width="300" height="72" rx="12" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="1.5" filter="url(#sh)"/>
+<text x="304" y="240" font-size="15" font-weight="bold" fill="#5B3AA0">BackgroundEvent 队列</text>
+<text x="304" y="260" font-family="Menlo, Consolas, monospace" font-size="11" fill="#6A7080">BlockingQueue&lt;BackgroundEvent&gt;</text>
+<text x="304" y="278" font-size="13" fill="#3A4150">后台多个组件写，应用线程读</text>
+<rect x="42" y="298" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="1.5" filter="url(#sh)"/>
+<text x="54" y="322" font-size="13.5" font-weight="bold" fill="#1F4FB0">执行 commit 回调</text>
+<text x="54" y="341" font-size="12" fill="#3A4150">poll、commit 调用时</text>
+<text x="54" y="360" font-size="12" fill="#3A4150">顺带执行队列里的回调</text>
+<rect x="672" y="298" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="1.5" filter="url(#sh)"/>
+<text x="684" y="322" font-size="13.5" font-weight="bold" fill="#1E7A44">commit 响应到达</text>
+<text x="684" y="341" font-size="12.5" fill="#3A4150">入队回调任务</text>
+<rect x="290" y="298" width="300" height="72" rx="12" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="1.5" filter="url(#sh)"/>
+<text x="304" y="322" font-size="15" font-weight="bold" fill="#5B3AA0">commit 回调队列</text>
+<text x="304" y="342" font-family="Menlo, Consolas, monospace" font-size="11" fill="#6A7080">BlockingQueue&lt;OffsetCommitCallbackTask&gt;</text>
+<text x="304" y="360" font-size="13" fill="#3A4150">后台线程写，应用线程执行回调</text>
+<rect x="42" y="380" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="1.5" filter="url(#sh)"/>
+<text x="54" y="404" font-size="13.5" font-weight="bold" fill="#1F4FB0">poll 批量取出消息</text>
+<text x="54" y="423" font-size="12" fill="#3A4150">上限 max.poll.records</text>
+<rect x="672" y="380" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="1.5" filter="url(#sh)"/>
+<text x="684" y="404" font-size="13.5" font-weight="bold" fill="#1E7A44">Fetch 响应到达</text>
+<text x="684" y="423" font-size="12.5" fill="#3A4150">写入 CompletedFetch</text>
+<rect x="290" y="380" width="300" height="72" rx="12" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="1.5" filter="url(#sh)"/>
+<text x="304" y="404" font-size="15" font-weight="bold" fill="#5B3AA0">FetchBuffer</text>
+<text x="304" y="424" font-family="Menlo, Consolas, monospace" font-size="11" fill="#6A7080">ConcurrentLinkedQueue&lt;CompletedFetch&gt;</text>
+<text x="304" y="442" font-size="13" fill="#3A4150">后台写，poll 读；空时 Condition 等待</text>
+<rect x="42" y="462" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="1.5" filter="url(#sh)"/>
+<text x="54" y="486" font-size="13.5" font-weight="bold" fill="#1F4FB0">读写订阅状态</text>
+<text x="54" y="505" font-size="12" fill="#3A4150">读：assignment 等方法</text>
+<text x="54" y="524" font-size="12" fill="#3A4150">写：poll 时推进 position</text>
+<rect x="672" y="462" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="1.5" filter="url(#sh)"/>
+<text x="684" y="486" font-size="13.5" font-weight="bold" fill="#1E7A44">heartbeat 响应到达</text>
+<text x="684" y="505" font-size="12.5" fill="#3A4150">写入 assignment</text>
+<text x="684" y="524" font-size="12.5" fill="#3A4150">校验、重置 position</text>
+<rect x="290" y="462" width="300" height="72" rx="12" fill="#FFF8EE" stroke="#D9822B" stroke-width="2" filter="url(#sh)"/>
+<text x="304" y="486" font-size="15" font-weight="bold" fill="#B5651D">SubscriptionState</text>
+<text x="304" y="506" font-size="11" fill="#6A7080">整体 synchronized，两个线程都读写</text>
+<text x="304" y="524" font-size="13" fill="#3A4150">subscription / assignment / position</text>
+<polyline points="210,170 288,170" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="249" y="161" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="middle">⑤</text>
+<polyline points="592,170 670,170" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<polyline points="670,252 592,252" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<polyline points="288,252 210,252" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<polyline points="670,334 592,334" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<polyline points="288,334 210,334" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<polyline points="670,416 592,416" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="631" y="407" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="middle">③</text>
+<polyline points="288,416 210,416" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="249" y="407" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="middle">④</text>
+<polyline points="210,498 288,498" fill="none" stroke="#D9822B" stroke-width="2.5" marker-start="url(#s-orange)" marker-end="url(#e-orange)"/>
+<polyline points="592,498 670,498" fill="none" stroke="#D9822B" stroke-width="2.5" marker-start="url(#s-orange)" marker-end="url(#e-orange)"/>
+<text x="631" y="489" font-size="15" font-weight="bold" fill="#D9822B" text-anchor="middle">①</text>
+<rect x="30" y="570" width="820" height="52" rx="10" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="50" y="592" font-size="13.5" fill="#5A4A00"><tspan font-weight="bold">箭头颜色 = 写入方：</tspan><tspan font-weight="bold" fill="#2F6FDE">蓝 应用线程</tspan>　<tspan font-weight="bold" fill="#2E9E5B">绿 后台线程</tspan>　<tspan font-weight="bold" fill="#B5651D">橙 两边都写</tspan>　　编号与总览图一致</text>
+<text x="50" y="611" font-size="13.5" fill="#5A4A00">队列都是单向流动，数据和结果往应用线程流；只有 SubscriptionState 是两边共同读写的状态。</text>
+</svg>

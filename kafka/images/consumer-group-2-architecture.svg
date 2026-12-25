@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 620" width="880" height="620" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Helvetica Neue, Arial, sans-serif" role="img" aria-labelledby="t d"><title id="t">Consumer Group 架构</title><desc id="d">Consumer Group 内的多个消费者通过 heartbeat 与 broker 上的 Group Coordinator 交互并获得 assignment，向 Coordinator commit offset；Group Coordinator 与 __consumer_offsets 对应分区的 leader 副本位于同一台 broker，Coordinator 把记录追加到本地的 leader 日志，再 replicate 到其他 broker 上的 follower；消费者按 assignment 直接从数据 topic 的分区 fetch 消息。</desc><defs><filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#1F2430" flood-opacity="0.12"/></filter><marker id="e-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#D9822B"/></marker><marker id="s-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#D9822B"/></marker><marker id="e-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="e-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="e-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker></defs><rect width="880" height="620" fill="#FFFFFF"/>
+<text x="40" y="46" font-size="26" font-weight="bold" fill="#1F2430">Consumer Group 架构</text>
+
+<rect x="30" y="80" width="190" height="330" rx="16" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="2"/>
+<text x="46" y="108" font-size="16" font-weight="bold" fill="#1F4FB0">Consumer Group</text>
+<text x="46" y="126" font-size="12" fill="#6A7080">order-service</text>
+<rect x="42" y="140" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="64" cy="176" r="10" fill="#E5484D"/>
+<text x="84" y="172" font-size="15" font-weight="bold" fill="#1F4FB0">Consumer 1</text>
+<text x="84" y="194" font-size="12.5" fill="#6A7080">assignment：P0</text>
+<rect x="42" y="226" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="64" cy="262" r="10" fill="#0E9AA7"/>
+<text x="84" y="258" font-size="15" font-weight="bold" fill="#1F4FB0">Consumer 2</text>
+<text x="84" y="280" font-size="12.5" fill="#6A7080">assignment：P1</text>
+<rect x="42" y="312" width="166" height="72" rx="12" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="64" cy="348" r="10" fill="#C2409B"/>
+<text x="84" y="344" font-size="15" font-weight="bold" fill="#1F4FB0">Consumer 3</text>
+<text x="84" y="366" font-size="12.5" fill="#6A7080">assignment：P2</text>
+
+<rect x="310" y="80" width="540" height="270" rx="16" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="2"/>
+<text x="330" y="108" font-size="17" font-weight="bold" fill="#1E7A44">Broker：Group Coordinator 所在</text>
+<text x="330" y="126" font-size="12" fill="#6A7080">Coordinator 与下面这份日志的 leader 在同一台 broker 上</text>
+<rect x="325" y="140" width="190" height="70" rx="12" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="1.5" filter="url(#sh)"/>
+<text x="341" y="165" font-size="16" font-weight="bold" fill="#1E7A44">Group Membership</text>
+<text x="341" y="184" font-size="12" fill="#6A7080">GroupMetadataManager</text>
+<text x="341" y="201" font-size="13" fill="#3A4150">成员与 assignment</text>
+<rect x="325" y="222" width="190" height="70" rx="12" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="1.5" filter="url(#sh)"/>
+<text x="341" y="247" font-size="16" font-weight="bold" fill="#1E7A44">Offset Management</text>
+<text x="341" y="266" font-size="12" fill="#6A7080">OffsetMetadataManager</text>
+<text x="341" y="283" font-size="13" fill="#3A4150">每个分区的 offset</text>
+<rect x="325" y="302" width="190" height="34" rx="10" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="420" y="324" font-size="13" font-weight="bold" fill="#5A4A00" text-anchor="middle">内存状态是日志的投影</text>
+
+<rect x="585" y="140" width="250" height="196" rx="12" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2" filter="url(#sh)"/>
+<text x="601" y="166" font-size="14" font-weight="bold" fill="#5B3AA0">__consumer_offsets 分区 k</text>
+<text x="601" y="185" font-size="12" fill="#6A7080">groupId 哈希选出，这里是 leader 副本</text>
+<g fill="#DCCBF3">
+<rect x="601" y="203" width="14" height="24" rx="3"/><rect x="619" y="203" width="14" height="24" rx="3"/><rect x="637" y="203" width="14" height="24" rx="3"/><rect x="655" y="203" width="14" height="24" rx="3"/><rect x="673" y="203" width="14" height="24" rx="3"/><rect x="691" y="203" width="14" height="24" rx="3"/><rect x="709" y="203" width="14" height="24" rx="3"/><rect x="727" y="203" width="14" height="24" rx="3"/><rect x="745" y="203" width="14" height="24" rx="3"/>
+</g>
+<rect x="763" y="203" width="14" height="24" rx="3" fill="#7A4FC4"/>
+<text x="601" y="248" font-size="12" fill="#6A7080">新记录追加在末尾</text>
+<rect x="601" y="270" width="64" height="26" rx="13" fill="#F3ECFB" stroke="#B79BE0" stroke-width="1.2"/>
+<text x="633" y="288" font-size="12.5" fill="#5B3AA0" text-anchor="middle">compact</text>
+<rect x="675" y="270" width="72" height="26" rx="13" fill="#F3ECFB" stroke="#B79BE0" stroke-width="1.2"/>
+<text x="711" y="288" font-size="12.5" fill="#5B3AA0" text-anchor="middle">replicas</text>
+
+<rect x="585" y="372" width="265" height="64" rx="14" fill="#F3ECFB" stroke="#7A4FC4" stroke-width="2"/>
+<text x="601" y="392" font-size="13" font-weight="bold" fill="#5B3AA0">其他 broker</text>
+<rect x="601" y="402" width="106" height="26" rx="10" fill="#FFFFFF" stroke="#B79BE0" stroke-width="1.5"/>
+<text x="654" y="420" font-size="12.5" fill="#5B3AA0" text-anchor="middle">follower</text>
+<rect x="719" y="402" width="106" height="26" rx="10" fill="#FFFFFF" stroke="#B79BE0" stroke-width="1.5"/>
+<text x="772" y="420" font-size="12.5" fill="#5B3AA0" text-anchor="middle">follower</text>
+<polyline points="710,338 710,370" fill="none" stroke="#7A4FC4" stroke-width="2.5" marker-end="url(#e-purple)"/>
+<text x="722" y="359" font-size="13" font-weight="bold" fill="#7A4FC4">replicate</text>
+
+<polyline points="222,175 323,175" fill="none" stroke="#D9822B" stroke-width="2.5" marker-start="url(#s-orange)" marker-end="url(#e-orange)"/>
+<text x="270" y="165" font-size="13" font-weight="bold" fill="#D9822B" text-anchor="middle">① heartbeat</text>
+<polyline points="222,257 323,257" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="270" y="247" font-size="13" font-weight="bold" fill="#2E9E5B" text-anchor="middle">② commit</text>
+<polyline points="517,257 583,257" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="550" y="247" font-size="12" font-weight="bold" fill="#2E9E5B" text-anchor="middle">③ append</text>
+
+<rect x="30" y="470" width="820" height="120" rx="16" fill="#F4F6FA" stroke="#8A93A6" stroke-width="2"/>
+<text x="50" y="498" font-size="17" font-weight="bold" fill="#3A4150">数据 topic：orders</text>
+<text x="216" y="498" font-size="12.5" fill="#6A7080">分区分布在各 broker 上</text>
+<rect x="50" y="512" width="170" height="64" rx="12" fill="#FFFFFF" stroke="#8A93A6" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="74" cy="544" r="10" fill="#E5484D"/>
+<text x="94" y="540" font-size="15" font-weight="bold" fill="#3A4150">P0</text>
+<text x="94" y="560" font-size="12.5" fill="#6A7080">owner：Consumer 1</text>
+<rect x="240" y="512" width="170" height="64" rx="12" fill="#FFFFFF" stroke="#8A93A6" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="264" cy="544" r="10" fill="#0E9AA7"/>
+<text x="284" y="540" font-size="15" font-weight="bold" fill="#3A4150">P1</text>
+<text x="284" y="560" font-size="12.5" fill="#6A7080">owner：Consumer 2</text>
+<rect x="430" y="512" width="170" height="64" rx="12" fill="#FFFFFF" stroke="#8A93A6" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="454" cy="544" r="10" fill="#C2409B"/>
+<text x="474" y="540" font-size="15" font-weight="bold" fill="#3A4150">P2</text>
+<text x="474" y="560" font-size="12.5" fill="#6A7080">owner：Consumer 3</text>
+<rect x="630" y="512" width="200" height="64" rx="10" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="730" y="538" font-size="13" font-weight="bold" fill="#5A4A00" text-anchor="middle">同一分区同一时刻</text>
+<text x="730" y="560" font-size="13" font-weight="bold" fill="#5A4A00" text-anchor="middle">只归组内一个成员</text>
+
+<polyline points="130,412 130,468" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="144" y="445" font-size="15" font-weight="bold" fill="#2F6FDE">④ fetch</text>
+</svg>

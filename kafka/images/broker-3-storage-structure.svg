@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 1070" width="880" height="1070" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Helvetica Neue, Arial, sans-serif" role="img" aria-labelledby="t d"><title id="t">存储结构</title><desc id="d">UnifiedLog 持有 LocalLog 和 LeaderEpochFileCache；LocalLog 用按 baseOffset 排序的 map 管理多个 LogSegment；每个 LogSegment 持有 log、offsetIndex、timeIndex，对应磁盘上的 .log、.index、.timeindex 文件。底部是 RecordBatch 与两种索引条目的格式。</desc><defs><marker id="e-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="s-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="e-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="s-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="e-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="s-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="e-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="s-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="e-magenta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#C2185B"/></marker><marker id="s-magenta" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#C2185B"/></marker><marker id="e-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker><marker id="s-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7A4FC4"/></marker></defs><rect width="880" height="1070" fill="#FFFFFF"/>
+<text x="40" y="46" font-size="26" font-weight="bold" fill="#1F2430">存储结构</text>
+<text x="40" y="76" font-size="15" fill="#5B6270">左边是内存对象，右边是对应的磁盘文件，颜色相同的是同一类数据</text>
+<rect x="40" y="108" width="440" height="372" rx="14" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="2"/>
+<text x="60" y="138" font-size="18" font-weight="bold" fill="#1F4FB0">UnifiedLog</text>
+<rect x="60" y="152" width="400" height="252" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="76" y="178" font-size="16" fill="#5B3AA0" text-anchor="start" font-weight="bold">LocalLog</text>
+<rect x="76" y="188" width="368" height="26" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="84" y="206" font-size="12" fill="#5A4A00" text-anchor="start">segments: ConcurrentSkipListMap&lt;Long, LogSegment&gt;</text>
+<rect x="76" y="226" width="368" height="170" rx="10" fill="#F1ECFB" stroke="#7A4FC4" stroke-width="2"/>
+<text x="92" y="252" font-size="16" fill="#5B3AA0" text-anchor="start" font-weight="bold">LogSegment</text>
+<rect x="92" y="264" width="336" height="34" rx="8" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="2"/>
+<text x="106" y="286" font-size="14" fill="#1F2430" text-anchor="start">log : FileRecords</text>
+<rect x="92" y="306" width="336" height="34" rx="8" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="106" y="328" font-size="14" fill="#1F2430" text-anchor="start">offsetIndex : OffsetIndex</text>
+<rect x="92" y="348" width="336" height="34" rx="8" fill="#FFFFFF" stroke="#E07B00" stroke-width="2"/>
+<text x="106" y="370" font-size="14" fill="#1F2430" text-anchor="start">timeIndex : TimeIndex</text>
+<rect x="60" y="416" width="400" height="38" rx="10" fill="#FFFFFF" stroke="#C2185B" stroke-width="2"/>
+<text x="76" y="440" font-size="14" fill="#1F2430" text-anchor="start">leaderEpochCache : LeaderEpochFileCache</text>
+<rect x="520" y="108" width="320" height="372" rx="14" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="2"/>
+<text x="540" y="138" font-size="18" font-weight="bold" fill="#1E7A44">磁盘：每个分区一个目录</text>
+<text x="540" y="166" font-size="13.5" fill="#3A4150" text-anchor="start" font-family="Menlo, Consolas, Monaco, monospace">目录名  &lt;topic&gt;-&lt;partition&gt;</text>
+<text x="540" y="192" font-size="14" fill="#3A4150" text-anchor="start">文件名 = segment 起始 offset</text>
+<text x="540" y="212" font-size="14" fill="#3A4150" text-anchor="start">（补零到 20 位）+ 后缀</text>
+<text x="540" y="238" font-size="13.5" fill="#5B6270" text-anchor="start">log.dir 层另有分区共用的</text>
+<text x="540" y="256" font-size="13.5" fill="#5B6270" text-anchor="start">checkpoint 文件，见下图</text>
+<rect x="540" y="264" width="280" height="34" rx="8" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="2"/>
+<text x="554" y="286" font-size="13.5" fill="#2F6FDE" text-anchor="start" font-family="Menlo, Consolas, Monaco, monospace">&lt;baseOffset&gt;.log</text>
+<rect x="540" y="306" width="280" height="34" rx="8" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="554" y="328" font-size="13.5" fill="#1E7A44" text-anchor="start" font-family="Menlo, Consolas, Monaco, monospace">&lt;baseOffset&gt;.index</text>
+<rect x="540" y="348" width="280" height="34" rx="8" fill="#FFFFFF" stroke="#E07B00" stroke-width="2"/>
+<text x="554" y="370" font-size="13.5" fill="#B85F00" text-anchor="start" font-family="Menlo, Consolas, Monaco, monospace">&lt;baseOffset&gt;.timeindex</text>
+<rect x="540" y="416" width="280" height="38" rx="8" fill="#FFFFFF" stroke="#C2185B" stroke-width="2"/>
+<text x="554" y="440" font-size="13.5" fill="#C2185B" text-anchor="start" font-family="Menlo, Consolas, Monaco, monospace">leader-epoch-checkpoint</text>
+<polyline points="430,281 538,281" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<polyline points="430,323 538,323" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<polyline points="430,365 538,365" fill="none" stroke="#E07B00" stroke-width="2.5" marker-end="url(#e-orange)"/>
+<polyline points="462,435 538,435" fill="none" stroke="#C2185B" stroke-width="2.5" marker-end="url(#e-magenta)"/>
+<rect x="40" y="500" width="800" height="250" rx="14" fill="#F1ECFB" stroke="#7A4FC4" stroke-width="2"/>
+<text x="60" y="530" font-size="18" font-weight="bold" fill="#5B3AA0">水位线位置关系</text>
+<text x="200" y="530" font-size="13.5" fill="#5B6270">log start offset ≤ LSO ≤ HW ≤ LEO，recovery point ≤ LEO</text>
+<polyline points="64,622 818,622" fill="none" stroke="#5B6270" stroke-width="3" marker-end="url(#e-gray)"/>
+<text x="818" y="644" font-size="12.5" fill="#5B6270" text-anchor="end">offset 增大</text>
+<line x1="130" y1="612" x2="130" y2="594" stroke="#2E9E5B" stroke-width="2"/>
+<text x="130" y="552" font-size="15" font-weight="bold" fill="#1E7A44" text-anchor="middle">log start offset</text>
+<text x="130" y="574" font-size="12.5" fill="#3A4150" text-anchor="middle">最早可读位置</text>
+<circle cx="130" cy="622" r="8" fill="#2E9E5B" stroke="#FFFFFF" stroke-width="2"/>
+<line x1="330" y1="612" x2="330" y2="594" stroke="#E07B00" stroke-width="2"/>
+<text x="330" y="552" font-size="15" font-weight="bold" fill="#B85F00" text-anchor="middle">LSO</text>
+<text x="330" y="574" font-size="12.5" fill="#3A4150" text-anchor="middle">事务可见上界</text>
+<circle cx="330" cy="622" r="8" fill="#E07B00" stroke="#FFFFFF" stroke-width="2"/>
+<line x1="520" y1="612" x2="520" y2="594" stroke="#2E9E5B" stroke-width="2"/>
+<text x="520" y="552" font-size="15" font-weight="bold" fill="#1E7A44" text-anchor="middle">HW</text>
+<text x="520" y="574" font-size="12.5" fill="#3A4150" text-anchor="middle">ISR 都已复制</text>
+<circle cx="520" cy="622" r="8" fill="#2E9E5B" stroke="#FFFFFF" stroke-width="2"/>
+<line x1="740" y1="612" x2="740" y2="594" stroke="#E07B00" stroke-width="2"/>
+<text x="740" y="552" font-size="15" font-weight="bold" fill="#B85F00" text-anchor="middle">LEO</text>
+<text x="740" y="574" font-size="12.5" fill="#3A4150" text-anchor="middle">下一条写入位置</text>
+<circle cx="740" cy="622" r="8" fill="#E07B00" stroke="#FFFFFF" stroke-width="2"/>
+<line x1="630" y1="632" x2="630" y2="650" stroke="#2E9E5B" stroke-width="2"/>
+<text x="630" y="672" font-size="15" font-weight="bold" fill="#1E7A44" text-anchor="middle">recovery point</text>
+<text x="630" y="690" font-size="12.5" fill="#3A4150" text-anchor="middle">已确认刷盘的位置</text>
+<circle cx="630" cy="622" r="8" fill="#2E9E5B" stroke="#FFFFFF" stroke-width="2"/>
+<text x="60" y="672" font-size="12.5" fill="#5B6270">与 HW 无固定先后，</text>
+<text x="60" y="690" font-size="12.5" fill="#5B6270">位置仅示意</text>
+<circle cx="72" cy="718" r="7" fill="#2E9E5B" stroke="#FFFFFF" stroke-width="2"/>
+<text x="86" y="722" font-size="13.5" fill="#3A4150">有 checkpoint 文件，重启后读回</text>
+<circle cx="372" cy="718" r="7" fill="#E07B00" stroke="#FFFFFF" stroke-width="2"/>
+<text x="386" y="722" font-size="13.5" fill="#3A4150">无 checkpoint，重启时从日志重新算出</text>
+<rect x="40" y="770" width="800" height="270" rx="14" fill="#F3F4F6" stroke="#9AA5B8" stroke-width="2"/>
+<text x="60" y="800" font-size="18" font-weight="bold" fill="#4A5262">文件内部格式</text>
+<text x="60" y="832" font-size="15" fill="#1F4FB0" text-anchor="start" font-weight="bold">.log：RecordBatch 的顺序序列</text>
+<rect x="60" y="844" width="150" height="46" fill="#CFE0FB" stroke="#2F6FDE" stroke-width="1.5"/>
+<text x="135" y="865" font-size="14" fill="#1F2430" text-anchor="middle" font-weight="bold">批头</text>
+<text x="135" y="882" font-size="12.5" fill="#5B6270" text-anchor="middle">61 字节</text>
+<rect x="210" y="844" width="150" height="46" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="1.5"/>
+<text x="285" y="865" font-size="14" fill="#1F2430" text-anchor="middle" font-weight="bold">records</text>
+<text x="285" y="882" font-size="12.5" fill="#5B6270" text-anchor="middle">变长</text>
+<rect x="360" y="844" width="150" height="46" fill="#CFE0FB" stroke="#2F6FDE" stroke-width="1.5"/>
+<text x="435" y="865" font-size="14" fill="#1F2430" text-anchor="middle" font-weight="bold">批头</text>
+<text x="435" y="882" font-size="12.5" fill="#5B6270" text-anchor="middle">61 字节</text>
+<rect x="510" y="844" width="150" height="46" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="1.5"/>
+<text x="585" y="865" font-size="14" fill="#1F2430" text-anchor="middle" font-weight="bold">records</text>
+<text x="585" y="882" font-size="12.5" fill="#5B6270" text-anchor="middle">变长</text>
+<text x="690" y="874" font-size="20" fill="#5B6270" text-anchor="start">…</text>
+<text x="60" y="912" font-size="13.5" fill="#5B6270" text-anchor="start">批头含 baseOffset、leaderEpoch、crc、时间戳、producerId 与序号</text>
+<text x="60" y="956" font-size="15" fill="#1E7A44" text-anchor="start" font-weight="bold">.index（每条 8 字节）</text>
+<rect x="60" y="966" width="170" height="42" fill="#D4EEDD" stroke="#2E9E5B" stroke-width="1.5"/>
+<text x="145" y="992" font-size="14" fill="#1F2430" text-anchor="middle">相对 offset · 4B</text>
+<rect x="230" y="966" width="170" height="42" fill="#D4EEDD" stroke="#2E9E5B" stroke-width="1.5"/>
+<text x="315" y="992" font-size="14" fill="#1F2430" text-anchor="middle">文件位置 · 4B</text>
+<text x="440" y="956" font-size="15" fill="#B85F00" text-anchor="start" font-weight="bold">.timeindex（每条 12 字节）</text>
+<rect x="440" y="966" width="200" height="42" fill="#FFE6C2" stroke="#E07B00" stroke-width="1.5"/>
+<text x="540" y="992" font-size="14" fill="#1F2430" text-anchor="middle">时间戳 · 8B</text>
+<rect x="640" y="966" width="170" height="42" fill="#FFE6C2" stroke="#E07B00" stroke-width="1.5"/>
+<text x="725" y="992" font-size="14" fill="#1F2430" text-anchor="middle">相对 offset · 4B</text>
+<text x="60" y="1030" font-size="13.5" fill="#5B6270" text-anchor="start">索引是稀疏的：每写入 index.interval.bytes 才加一条</text>
+</svg>

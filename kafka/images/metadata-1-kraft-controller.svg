@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 640" width="880" height="640" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Helvetica Neue, Arial, sans-serif" role="img" aria-labelledby="t d"><title id="t">元数据管理：KRaft 与 Controller</title><desc id="d">Broker 向 active controller 发请求；controller 生成元数据记录交给 KRaft；KRaft 把记录追加到元数据日志，其他 controller 节点拉取复制，多数派确认后提交；提交后 controller 应用并回复；broker 拉取元数据日志、回放更新内存元数据，并按新状态执行。</desc><rect width="880" height="640" fill="#FFFFFF"/>
+<text x="40" y="46" font-size="26" font-weight="bold" fill="#1F2430">元数据管理：KRaft 与 Controller</text>
+<rect x="40" y="80" width="370" height="520" rx="14" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="2"/>
+<text x="60" y="110" font-size="18" font-weight="bold" fill="#1E7A44">Controller 集群（KRaft）</text>
+<rect x="490" y="80" width="350" height="520" rx="14" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="2"/>
+<text x="510" y="110" font-size="18" font-weight="bold" fill="#1F4FB0">Broker</text>
+<rect x="60" y="130" width="330" height="120" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="74" y="155" font-size="16" font-weight="bold" fill="#1E7A44">Controller（active）</text>
+<text x="74" y="178" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">决策</tspan>：按顺序处理请求，生成元数据记录</text>
+<text x="74" y="198" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">应用</tspan>：日志提交后，才更新自己的内存状态</text>
+<text x="74" y="218" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">范围</tspan>：topic、leader 与 ISR、broker 存活</text>
+<rect x="60" y="290" width="330" height="130" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="74" y="315" font-size="16" font-weight="bold" fill="#5B3AA0">KRaft（Raft leader）</text>
+<text x="74" y="338" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">追加</tspan>：把记录写入元数据日志</text>
+<text x="74" y="358" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">提交</tspan>：复制到多数派节点确认后即提交</text>
+<rect x="74" y="386" width="302" height="24" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="82" y="402" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">__cluster_metadata</tspan>：单分区日志，按序追加</text>
+<rect x="60" y="460" width="330" height="110" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="74" y="485" font-size="16" font-weight="bold" fill="#1E7A44">其他 controller 节点（Raft follower）</text>
+<text x="74" y="508" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">复制</tspan>：向 active controller 拉取日志</text>
+<text x="74" y="528" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">选主</tspan>：active 故障时，重新选出 leader</text>
+<rect x="510" y="130" width="310" height="120" rx="10" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="2"/>
+<text x="524" y="155" font-size="16" font-weight="bold" fill="#1F4FB0">分区与副本管理</text>
+<text x="524" y="178" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1F4FB0">请求</tspan>：向 controller 发心跳、提 ISR 变更</text>
+<text x="524" y="198" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1F4FB0">执行</tspan>：成为某分区的 leader 或 follower</text>
+<rect x="510" y="290" width="310" height="130" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="524" y="315" font-size="16" font-weight="bold" fill="#5B3AA0">元数据加载</text>
+<text x="524" y="338" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">拉取</tspan>：从 active controller 拉取元数据日志</text>
+<text x="524" y="358" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#5B3AA0">回放</tspan>：逐条应用，更新内存中的元数据</text>
+<rect x="524" y="386" width="282" height="24" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="532" y="402" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">MetadataImage</tspan>：内存元数据快照</text>
+<rect x="510" y="460" width="310" height="110" rx="10" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="524" y="486" font-size="14" font-weight="bold" fill="#5A4A00">要点</text>
+<text x="524" y="508" font-size="13.5" fill="#5A4A00">1. 元数据日志是唯一事实来源</text>
+<text x="524" y="528" font-size="13.5" fill="#5A4A00">2. active controller 按顺序处理变更</text>
+<text x="524" y="548" font-size="13.5" fill="#5A4A00">3. 先提交到日志，再生效</text>
+<polyline points="508,172 402,172" fill="none" stroke="#2E9E5B" stroke-width="2.5"/><polygon points="392.0,172.0 402,167 402,177" fill="#2E9E5B"/>
+<text x="450" y="164" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="middle">① 请求</text>
+<polyline points="392,220 498,220" fill="none" stroke="#2E9E5B" stroke-width="2.5"/><polygon points="508.0,220.0 498,225 498,215" fill="#2E9E5B"/>
+<text x="450" y="212" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="middle">④ 回复</text>
+<polyline points="150,252 150,278" fill="none" stroke="#2E9E5B" stroke-width="2.5"/><polygon points="150.0,288.0 145,278 155,278" fill="#2E9E5B"/>
+<text x="162" y="276" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="start">② 生成记录</text>
+<polyline points="300,288 300,262" fill="none" stroke="#2E9E5B" stroke-width="2.5"/><polygon points="300.0,252.0 305,262 295,262" fill="#2E9E5B"/>
+<text x="312" y="276" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="start">④ 提交后应用</text>
+<polyline points="225,458 225,432" fill="none" stroke="#2E9E5B" stroke-width="2.5"/><polygon points="225.0,422.0 230,432 220,432" fill="#2E9E5B"/>
+<text x="237" y="446" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="start">③ 拉取复制</text>
+<polyline points="498,355 402,355" fill="none" stroke="#2E9E5B" stroke-width="2.5"/><polygon points="392.0,355.0 402,350 402,360" fill="#2E9E5B"/><polygon points="508.0,355.0 498,360 498,350" fill="#2E9E5B"/>
+<text x="450" y="347" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="middle">⑤ 拉取</text>
+<polyline points="665,288 665,262" fill="none" stroke="#2E9E5B" stroke-width="2.5"/><polygon points="665.0,252.0 670,262 660,262" fill="#2E9E5B"/>
+<text x="677" y="276" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="start">⑥ 按新状态执行</text>
+</svg>

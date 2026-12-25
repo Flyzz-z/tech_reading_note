@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 960" width="880" height="960" font-family="PingFang SC, Hiragino Sans GB, Microsoft YaHei, Noto Sans CJK SC, Helvetica Neue, Arial, sans-serif" role="img" aria-labelledby="t d"><title id="t">Java Kafka Producer 整体架构</title><desc id="d">应用线程调用 send()，依次等元数据、序列化选分区、追加到分区队列队尾并返回 Future。分区队列每个分区一个 Deque，队尾由应用线程写入，队首由 Sender 拉取；batch 的内存来自 BufferPool。Sender 线程循环：选出有 batch 可发的 broker 节点，把发往同一节点的各分区 batch 合成一个请求，排进连接并读写网络，响应回来后完成 Future 并触发回调。batch 已满或缺元数据时，应用线程用 wakeup 叫醒阻塞在 poll 上的 Sender。</desc><defs><marker id="e-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="s-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2F6FDE"/></marker><marker id="e-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="s-orange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#E07B00"/></marker><marker id="e-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="s-gray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#5B6270"/></marker><marker id="e-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker><marker id="s-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#2E9E5B"/></marker></defs><rect width="880" height="960" fill="#FFFFFF"/>
+<text x="40" y="46" font-size="26" font-weight="bold" fill="#1F2430">Java Kafka Producer 整体架构</text>
+<rect x="40" y="74" width="800" height="144" rx="14" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="2"/>
+<text x="60" y="104" font-size="18" font-weight="bold" fill="#1F4FB0">应用线程 × N：send() 内部（KafkaProducer 线程安全）</text>
+<rect x="60" y="114" width="270" height="88" rx="10" fill="#FFFFFF" stroke="#E07B00" stroke-width="2"/>
+<text x="74" y="139" font-size="16" font-weight="bold" fill="#B85F00">等元数据</text>
+<text x="74" y="162" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#B85F00">阻塞</tspan>：等元数据、等 BufferPool 内存</text>
+<text x="74" y="182" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#B85F00">上限</tspan>：二者共用 max.block.ms</text>
+<rect x="365" y="114" width="200" height="88" rx="10" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="2"/>
+<text x="379" y="139" font-size="16" font-weight="bold" fill="#1F4FB0">序列化 · 选分区</text>
+<text x="379" y="162" font-size="14" fill="#3A4150">key / value 序列化</text>
+<text x="379" y="182" font-size="14" fill="#3A4150">选出目标分区</text>
+<rect x="600" y="114" width="220" height="88" rx="10" fill="#FFFFFF" stroke="#2F6FDE" stroke-width="2"/>
+<text x="614" y="139" font-size="16" font-weight="bold" fill="#1F4FB0">追加入队</text>
+<text x="614" y="162" font-size="14" fill="#3A4150">追加到分区队列队尾</text>
+<text x="614" y="182" font-size="14" fill="#3A4150">立即返回 Future</text>
+<polyline points="332,158 363,158" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<polyline points="567,158 598,158" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<rect x="40" y="270" width="800" height="262" rx="14" fill="#F1ECFB" stroke="#7A4FC4" stroke-width="2"/>
+<text x="60" y="300" font-size="18" font-weight="bold" fill="#5B3AA0">共享结构</text>
+<rect x="60" y="310" width="470" height="206" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="74" y="335" font-size="16" font-weight="bold" fill="#5B3AA0">分区队列（RecordAccumulator）</text>
+<rect x="382" y="318" width="134" height="22" rx="11" fill="#F1ECFB" stroke="#7A4FC4" stroke-width="1.5"/>
+<text x="449.0" y="333.5" font-size="12.5" font-weight="bold" fill="#5B3AA0" text-anchor="middle">每个分区一个队列</text>
+<text x="76" y="358" font-size="13" fill="#3A4150"><tspan font-weight="bold" fill="#2F6FDE">队尾</tspan> ← 应用线程写入</text>
+<text x="514" y="358" font-size="13" fill="#3A4150" text-anchor="end"><tspan font-weight="bold" fill="#1E7A44">队首</tspan> → Sender 拉取</text>
+<rect x="76" y="368" width="438" height="28" rx="8" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="1.5"/>
+<text x="88" y="387" font-size="14" font-weight="bold" fill="#1F2430">A-0</text>
+<circle cx="140" cy="382" r="5.5" fill="#14808C"/>
+<text x="152" y="387" font-size="13" font-weight="bold" fill="#14808C">Broker 1</text>
+<rect x="284" y="371" width="84" height="22" rx="11" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="1.8"/>
+<text x="326.0" y="386.5" font-size="13" font-weight="bold" fill="#1F4FB0" text-anchor="middle">追加中</text>
+<rect x="382" y="371" width="120" height="22" rx="11" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="1.8"/>
+<text x="442.0" y="386.5" font-size="13" font-weight="bold" fill="#1E7A44" text-anchor="middle">已满，可发</text>
+<rect x="76" y="400" width="438" height="28" rx="8" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="1.5"/>
+<text x="88" y="419" font-size="14" font-weight="bold" fill="#1F2430">A-1</text>
+<circle cx="140" cy="414" r="5.5" fill="#C2185B"/>
+<text x="152" y="419" font-size="13" font-weight="bold" fill="#C2185B">Broker 2</text>
+<rect x="382" y="403" width="120" height="22" rx="11" fill="#EAF1FD" stroke="#2F6FDE" stroke-width="1.8"/>
+<text x="442.0" y="418.5" font-size="13" font-weight="bold" fill="#1F4FB0" text-anchor="middle">追加中</text>
+<rect x="76" y="432" width="438" height="28" rx="8" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="1.5"/>
+<text x="88" y="451" font-size="14" font-weight="bold" fill="#1F2430">B-0</text>
+<circle cx="140" cy="446" r="5.5" fill="#14808C"/>
+<text x="152" y="451" font-size="13" font-weight="bold" fill="#14808C">Broker 1</text>
+<text x="396" y="451" font-size="13" fill="#5B6270">（空）</text>
+<rect x="72" y="468" width="446" height="40" rx="6" fill="#FFF8DC" stroke="#E6C84A" stroke-width="1.5"/>
+<text x="80" y="484" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">batches</tspan> : ConcurrentMap&lt;TopicPartition, Deque&lt;ProducerBatch&gt;&gt;</text>
+<text x="80" y="500" font-size="11.5" fill="#5A4A00"><tspan font-weight="bold">Deque</tspan>   每个分区一个，访问前 synchronized</text>
+<rect x="550" y="310" width="270" height="94" rx="10" fill="#FFFFFF" stroke="#7A4FC4" stroke-width="2"/>
+<text x="564" y="335" font-size="16" font-weight="bold" fill="#5B3AA0">BufferPool</text>
+<text x="564" y="358" font-size="14" fill="#3A4150">buffer.memory 上限</text>
+<text x="564" y="378" font-size="14" fill="#3A4150">用尽则写入方阻塞</text>
+<rect x="564" y="384" width="242" height="10" rx="5" fill="#E2DBF3"/>
+<rect x="564" y="384" width="150" height="10" rx="5" fill="#9B7BD8"/>
+<rect x="550" y="416" width="270" height="100" rx="10" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="2"/>
+<text x="564" y="441" font-size="15" font-weight="bold" fill="#4A5262">其他共享状态</text>
+<text x="564" y="464" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">ProducerMetadata</tspan>：分区 leader 信息</text>
+<text x="564" y="484" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#4A5262">TransactionManager</tspan>：序号（幂等）</text>
+<rect x="40" y="572" width="800" height="296" rx="14" fill="#E6F5EC" stroke="#2E9E5B" stroke-width="2"/>
+<text x="60" y="602" font-size="18" font-weight="bold" fill="#1E7A44">Sender 线程（一个，循环运行）</text>
+<rect x="60" y="612" width="360" height="116" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="74" y="637" font-size="16" font-weight="bold" fill="#1E7A44">选节点</text>
+<text x="74" y="660" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">选出</tspan>：有 batch 可发（已满或 linger.ms 到期）</text>
+<text x="74" y="680" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">过滤</tspan>：连接未就绪的节点</text>
+<text x="74" y="710" font-size="13" font-weight="bold" fill="#1E7A44">就绪</text>
+<rect x="112" y="694" width="110" height="24" rx="12" fill="#FFFFFF" stroke="#14808C" stroke-width="1.8"/>
+<circle cx="126" cy="706.0" r="5" fill="#14808C"/>
+<text x="138" y="710.5" font-size="13" font-weight="bold" fill="#14808C">Broker 1</text>
+<rect x="232" y="694" width="110" height="24" rx="12" fill="#FFFFFF" stroke="#C2185B" stroke-width="1.8"/>
+<circle cx="246" cy="706.0" r="5" fill="#C2185B"/>
+<text x="258" y="710.5" font-size="13" font-weight="bold" fill="#C2185B">Broker 2</text>
+<rect x="460" y="612" width="360" height="116" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="474" y="637" font-size="16" font-weight="bold" fill="#1E7A44">合并请求</text>
+<text x="474" y="660" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">合并</tspan>：同一节点的各分区 batch 成一个请求</text>
+<text x="474" y="680" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">限制</tspan>：每分区一个 batch，≤ max.request.size</text>
+<rect x="474" y="694" width="172" height="24" rx="12" fill="#FFFFFF" stroke="#14808C" stroke-width="1.8"/>
+<text x="560.0" y="710.5" font-size="12.5" font-weight="bold" fill="#14808C" text-anchor="middle">Broker 1 ← A-0 · B-0</text>
+<rect x="656" y="694" width="150" height="24" rx="12" fill="#FFFFFF" stroke="#C2185B" stroke-width="1.8"/>
+<text x="731.0" y="710.5" font-size="12.5" font-weight="bold" fill="#C2185B" text-anchor="middle">Broker 2 ← A-1</text>
+<rect x="460" y="764" width="360" height="88" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="474" y="789" font-size="16" font-weight="bold" fill="#1E7A44">发送</text>
+<text x="474" y="812" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">发送</tspan>：请求排进各自的连接</text>
+<text x="474" y="832" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">读写</tspan>：poll 读写网络，等待响应</text>
+<rect x="60" y="764" width="360" height="88" rx="10" fill="#FFFFFF" stroke="#2E9E5B" stroke-width="2"/>
+<text x="74" y="789" font-size="16" font-weight="bold" fill="#1E7A44">处理响应</text>
+<text x="74" y="812" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">成功</tspan>：完成 Future，触发回调</text>
+<text x="74" y="832" font-size="14" fill="#3A4150"><tspan font-weight="bold" fill="#1E7A44">失败</tspan>：可重试则重新入队，否则 Future 异常</text>
+<rect x="60" y="904" width="760" height="44" rx="10" fill="#FFFFFF" stroke="#9AA5B8" stroke-width="2"/>
+<text x="74" y="932" font-size="16" font-weight="bold" fill="#4A5262">Broker（外部）</text>
+<rect x="230" y="914" width="130" height="24" rx="12" fill="#FFFFFF" stroke="#14808C" stroke-width="1.8"/>
+<circle cx="244" cy="926.0" r="5" fill="#14808C"/>
+<text x="256" y="930.5" font-size="13" font-weight="bold" fill="#14808C">Broker 1</text>
+<rect x="374" y="914" width="130" height="24" rx="12" fill="#FFFFFF" stroke="#C2185B" stroke-width="1.8"/>
+<circle cx="388" cy="926.0" r="5" fill="#C2185B"/>
+<text x="400" y="930.5" font-size="13" font-weight="bold" fill="#C2185B">Broker 2</text>
+<polyline points="710,202 710,250 295,250 295,308" fill="none" stroke="#2F6FDE" stroke-width="2.5" marker-end="url(#e-blue)"/>
+<text x="500" y="243" font-size="15" font-weight="bold" fill="#2F6FDE" text-anchor="start">① 追加入队</text>
+<polyline points="380,516 380,610" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="392" y="566" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="start">② 拉取队首</text>
+<polyline points="422,670 458,670" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="440" y="662" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="middle">③</text>
+<polyline points="640,728 640,762" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="652" y="752" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="start">④</text>
+<polyline points="640,852 640,902" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-start="url(#s-green)" marker-end="url(#e-green)"/>
+<text x="652" y="884" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="start">⑤ 请求 / 响应</text>
+<polyline points="458,808 422,808" fill="none" stroke="#2E9E5B" stroke-width="2.5" marker-end="url(#e-green)"/>
+<text x="440" y="800" font-size="15" font-weight="bold" fill="#2E9E5B" text-anchor="middle">⑥</text>
+<polyline points="60,808 26,808 26,160 38,160" fill="none" stroke="#2E9E5B" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#e-green)"/>
+<text x="14" y="484" font-size="13" font-weight="bold" fill="#2E9E5B" text-anchor="middle" transform="rotate(-90 14 484)">⑦ 完成 Future，触发回调</text>
+<polyline points="840,160 854,160 854,808 822,808" fill="none" stroke="#E07B00" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#e-orange)"/>
+<text x="866" y="484" font-size="13" font-weight="bold" fill="#E07B00" text-anchor="middle" transform="rotate(-90 866 484)">⑧ wakeup 叫醒 Sender</text>
+</svg>
